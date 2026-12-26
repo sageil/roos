@@ -4,6 +4,7 @@ import multer from "multer";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { applicationStages } from "../shared/types.js";
 import type { AnalyzeResponse, JobRecord, PrivacyRedactionSummary, ResumeAnalysis, UserRecord } from "../shared/types.js";
 import { analyzeResume } from "./analysis.js";
 import { matchApplicationsBySemanticQuery } from "./applicationSearch.js";
@@ -14,7 +15,7 @@ import { sendMeetingInvite } from "./emailService.js";
 import { matchJobPostingsBySemanticQuery, refreshJobPostingMatchProfile } from "./jobPostingMatchProfiles.js";
 import { createJobPosting, getActiveJobPosting, listJobPostings } from "./jobPostingStore.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
-import { checkPostgres, completeJob, convertJobToApplication, createJob, failJob, getJob, getLatestApplicationForUserPosting, hasJobForUserPosting, listJobs, listJobsForPosting, searchJobs, updateJobInterviewQuestions, type JobAnalysisKind } from "./postgresStore.js";
+import { checkPostgres, completeJob, convertJobToApplication, createJob, failJob, getJob, getLatestApplicationForUserPosting, hasJobForUserPosting, listJobs, listJobsForPosting, searchJobs, updateApplicationStage, updateJobInterviewQuestions, type JobAnalysisKind } from "./postgresStore.js";
 import { detectResumePrivacy, redactResumePrivacy, type PrivacyRedactionInput } from "./privacyRedaction.js";
 import { createResumeVersion, getLatestResumeVersion, getResumeVersionDownload, listResumeVersions } from "./resumeVersionStore.js";
 import { createSession, deleteSession, findUserBySessionToken } from "./sessions.js";
@@ -176,6 +177,10 @@ const updateInterviewQuestionsBodySchema = z.object({
 }).transform((body) => ({
   interviewQuestions: Array.from(new Set(body.interviewQuestions.map((question) => question.trim()).filter(Boolean)))
 }));
+
+const updateApplicationStageBodySchema = z.object({
+  stage: z.enum(applicationStages)
+});
 
 const meetingInviteBodySchema = z.object({
   startsAt: z.string().datetime({ offset: true }),
@@ -1142,6 +1147,44 @@ app.patch("/api/admin/jobs/:jobId/interview-questions", requireAuth, requireAdmi
     response.json({ job: updatedJob });
   } catch (error) {
     const message = errorMessage(error, "Interview question update failed.");
+    response.status(400).json({ error: message });
+  }
+});
+
+// claim(admin_stage_change_route): an admin PATCH sets an application's stage to any of the five applicationStages and records one stage event per real change and none when unchanged; without a session 401, a standard user 403, a missing job 404, an unknown stage or a candidate_assessment 400
+app.patch("/api/admin/jobs/:jobId/stage", requireAuth, requireAdmin, async (request, response) => {
+  const { user } = request as AuthenticatedRequest;
+  const jobId = parsePositiveIntegerParam(request.params.jobId);
+  if (!Number.isSafeInteger(jobId) || jobId <= 0) {
+    response.status(400).json({ error: "Choose a valid application." });
+    return;
+  }
+
+  try {
+    const body = updateApplicationStageBodySchema.parse(request.body);
+    const job = await getJob({ id: jobId, userId: user.id, role: user.role });
+    if (!job) {
+      response.status(404).json({ error: "Application not found." });
+      return;
+    }
+
+    if (job.analysisKind !== "application") {
+      response.status(400).json({ error: "Only applications can change stage." });
+      return;
+    }
+
+    if (job.applicationStage !== body.stage) {
+      await updateApplicationStage({
+        id: jobId,
+        stage: body.stage,
+        changedByUserId: user.id
+      });
+    }
+
+    const updatedJob = await getJob({ id: jobId, userId: user.id, role: user.role });
+    response.json({ job: updatedJob });
+  } catch (error) {
+    const message = errorMessage(error, "Application stage update failed.");
     response.status(400).json({ error: message });
   }
 });

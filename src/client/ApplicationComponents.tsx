@@ -36,15 +36,17 @@ import {
   XCircle
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { JobRecord, RequirementAssessment, ResumeAnalysis } from "../shared/types";
+import { applicationStages } from "../shared/types";
+import type { ApplicationStage, JobRecord, RequirementAssessment, ResumeAnalysis } from "../shared/types";
 import {
   InfiniteListFooter,
   JobFitBadge,
   JobKindBadge,
+  JobStageBadge,
   StatusBadge
 } from "./CommonComponents";
 import type { Status } from "./appTypes";
-import { evidenceRelevanceLabel, formatLocalDate } from "./appUtils";
+import { applicationStageLabel, evidenceRelevanceLabel, formatLocalDate } from "./appUtils";
 
 export const ApplicationMeta = ({
   label,
@@ -158,6 +160,68 @@ export const InterviewQuestionsEditor = ({
       </button>
       {status === "error" && <p className="compact-notice error">{error}</p>}
     </section>
+  );
+};
+
+export const ApplicationStageEditor = ({
+  stage,
+  onSave
+}: {
+  stage: ApplicationStage;
+  onSave: (stage: ApplicationStage) => Promise<void> | void;
+}) => {
+  const [draft, setDraft] = useState<ApplicationStage>(stage);
+  const [status, setStatus] = useState<Status>("idle");
+  const [error, setError] = useState("");
+  const pendingSavedStageRef = useRef<ApplicationStage | null>(null);
+
+  useEffect(() => {
+    setDraft(stage);
+    setStatus(() => {
+      if (pendingSavedStageRef.current === stage) {
+        pendingSavedStageRef.current = null;
+        return "success";
+      }
+
+      return "idle";
+    });
+    setError("");
+  }, [stage]);
+
+  const save = async () => {
+    setStatus("loading");
+    setError("");
+    try {
+      pendingSavedStageRef.current = draft;
+      await onSave(draft);
+      setStatus("success");
+    } catch (caught) {
+      setStatus("error");
+      setError(caught instanceof Error ? caught.message : "Application stage update failed.");
+    }
+  };
+
+  return (
+    <div className="stage-editor">
+      <label className="field compact-field">
+        <span>Stage</span>
+        <select value={draft} onChange={(event) => setDraft(event.target.value as ApplicationStage)}>
+          {applicationStages.map((option) => (
+            <option key={option} value={option}>
+              {applicationStageLabel(option)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="stage-editor-actions">
+        <button className="secondary-button compact-action" disabled={status === "loading"} type="button" onClick={() => void save()}>
+          {status === "loading" ? <Loader2 className="spin" size={16} /> : <CheckCircle2 size={16} />}
+          Save stage
+        </button>
+        {status === "success" && <StatusBadge tone="success">Saved</StatusBadge>}
+      </div>
+      {status === "error" && <p className="compact-notice error">{error}</p>}
+    </div>
   );
 };
 
@@ -354,7 +418,8 @@ export const ApplicationDetailsBody = ({
   onDownloadAssessment,
   onConvertToApplication,
   onScheduleMeeting,
-  onSaveInterviewQuestions
+  onSaveInterviewQuestions,
+  onChangeStage
 }: {
   job: JobRecord;
   isAdmin: boolean;
@@ -365,6 +430,7 @@ export const ApplicationDetailsBody = ({
   onConvertToApplication?: (job: JobRecord) => Promise<void> | void;
   onScheduleMeeting?: (job: JobRecord) => void;
   onSaveInterviewQuestions?: (job: JobRecord, questions: string[]) => Promise<void> | void;
+  onChangeStage?: (job: JobRecord, stage: ApplicationStage) => Promise<void> | void;
 }) => {
   const showUseJob = Boolean(onUseJob && (!canUseJob || canUseJob(job)));
   const useJobButtonLabel = isAdmin ? "Assess a candidate" : useJobLabel ?? "Re-analyze with latest resume";
@@ -376,6 +442,24 @@ export const ApplicationDetailsBody = ({
         <ApplicationMeta label="Resume" value={job.resumeFileName} />
         <ApplicationMeta label="Resume size" value={job.characterCount ? `${job.characterCount} chars` : undefined} />
       </div>
+
+      {job.analysisKind !== "candidate_assessment" && (
+        <section className="application-detail-block">
+          <div className="panel-heading split-heading">
+            <div>
+              <Tag size={16} />
+              <h2>Hiring stage</h2>
+            </div>
+            <JobStageBadge job={job} />
+          </div>
+          {isAdmin && onChangeStage && (
+            <ApplicationStageEditor
+              stage={job.applicationStage}
+              onSave={(stage) => onChangeStage(job, stage)}
+            />
+          )}
+        </section>
+      )}
 
       {job.analysis && (
         <ApplicationAnalysisDetails
@@ -466,7 +550,8 @@ export const ProfileApplications = ({
   onDownloadAssessment,
   onConvertToApplication,
   onScheduleMeeting,
-  onSaveInterviewQuestions
+  onSaveInterviewQuestions,
+  onChangeStage
 }: {
   jobs: JobRecord[];
   status: Status;
@@ -480,6 +565,7 @@ export const ProfileApplications = ({
   onConvertToApplication?: (job: JobRecord) => Promise<void> | void;
   onScheduleMeeting?: (job: JobRecord) => void;
   onSaveInterviewQuestions?: (job: JobRecord, questions: string[]) => Promise<void> | void;
+  onChangeStage?: (job: JobRecord, stage: ApplicationStage) => Promise<void> | void;
 }) => {
   const [expandedJobId, setExpandedJobId] = useState<number | null>(jobs[0]?.id ?? null);
 
@@ -526,6 +612,7 @@ export const ProfileApplications = ({
                   </span>
                   <span className="application-summary-badges">
                     {isAdmin && <JobKindBadge job={job} />}
+                    <JobStageBadge job={job} />
                     <JobFitBadge job={job} />
                   </span>
                 </button>
@@ -545,6 +632,7 @@ export const ProfileApplications = ({
                     onConvertToApplication={isAdmin ? onConvertToApplication : undefined}
                     onScheduleMeeting={isAdmin ? onScheduleMeeting : undefined}
                     onSaveInterviewQuestions={isAdmin ? onSaveInterviewQuestions : undefined}
+                    onChangeStage={isAdmin ? onChangeStage : undefined}
                   />
                 )}
               </article>

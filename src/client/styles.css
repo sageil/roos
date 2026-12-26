@@ -2502,6 +2502,18 @@ h1 {
   color: var(--danger);
 }
 
+.stage-editor {
+  display: grid;
+  gap: 8px;
+}
+
+.stage-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .application-actions {
   display: flex;
   flex-wrap: wrap;

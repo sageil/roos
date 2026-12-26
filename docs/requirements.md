@@ -42,6 +42,19 @@ Roos helps users compare resumes against job profiles and gives admins a structu
 - Page-level entity lists must initially render 10 records and load additional records as the user scrolls.
 - Paginated lists must support users, applications, job postings, selected posting applications, and admin job-posting lists.
 
+## Application Stage Pipeline
+
+- Each application has one hiring stage: received, shortlisted, interviewed, offered, or rejected.
+- Existing applications before the pipeline was added start at received.
+- Admins can move an application to any other stage, including moving a rejected application again, from the expanded application details on the admin application views.
+- Stage changes are admin-only; standard users never see a stage control.
+- Candidates see their current stage badge on their own applications.
+- Every admin stage change is recorded as a stored stage-change event with the previous stage, new stage, admin, and timestamp.
+- Setting the stage an application already has leaves the application unchanged and records no stage-change event.
+- Candidate assessments keep the received default internally and show no stage badge or stage control; an assessment gets a stage only once it is converted to an application.
+- Creating or converting an application starts it at received with no stage-change event.
+- The pipeline includes no stage filter on application lists, no stage history UI, and no notification on a stage change.
+
 ## UI Themes
 
 - The default theme is `Launch`.

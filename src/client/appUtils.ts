@@ -1,4 +1,4 @@
-import type { PrivacyPreviewResponse, UserRecord } from "../shared/types";
+import type { ApplicationStage, JobRecord, PrivacyPreviewResponse, UserRecord } from "../shared/types";
 import { defaultAuthenticatedView, themeOrder, themeStorageKey } from "./appConstants";
 import type { ActiveView, PrivacyRedactionForm, ThemeName } from "./appTypes";
 
@@ -169,4 +169,59 @@ export const evidenceRelevanceLabel = (score: number) => {
     return "Evidence relevance: medium";
   }
   return "Evidence relevance: low";
+};
+
+const applicationStageLabels: Record<ApplicationStage, string> = {
+  received: "Received",
+  shortlisted: "Shortlisted",
+  interviewed: "Interviewed",
+  offered: "Offered",
+  rejected: "Rejected"
+};
+
+const applicationStageTones: Record<ApplicationStage, "neutral" | "success" | "warning" | "danger"> = {
+  received: "neutral",
+  shortlisted: "warning",
+  interviewed: "warning",
+  offered: "success",
+  rejected: "danger"
+};
+
+// claim(application_stage_label): for any of the five application stages, returns the stage name with its first letter capitalized
+export const applicationStageLabel = (stage: ApplicationStage) => applicationStageLabels[stage];
+
+// claim(application_stage_tone): returns neutral for received, warning for shortlisted and interviewed, success for offered, and danger for rejected
+export const applicationStageTone = (stage: ApplicationStage) => applicationStageTones[stage];
+
+// claim(application_stage_change_request): for any job id from 1 to 1000000, stage and token, sends one PATCH to /api/admin/jobs/<id>/stage with the bearer token and JSON {stage}; when ok, passes the returned job to onUpdated and resolves to it; otherwise rejects with the API error or a default message and passes nothing
+export const requestApplicationStageChange = async ({
+  jobId,
+  stage,
+  token,
+  fetchImpl,
+  onUpdated
+}: {
+  jobId: number;
+  stage: ApplicationStage;
+  token: string;
+  fetchImpl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  onUpdated: (job: JobRecord) => void;
+}): Promise<JobRecord> => {
+  const response = await fetchImpl(`/api/admin/jobs/${jobId}/stage`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ stage })
+  });
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error((data as { error?: string }).error || "Application stage update failed.");
+  }
+
+  const updatedJob = (data as { job: JobRecord }).job;
+  onUpdated(updatedJob);
+  return updatedJob;
 };

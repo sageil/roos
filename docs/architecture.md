@@ -43,6 +43,8 @@ browser -> nginx:443/TLS -> app-1:8787 / app-2:8787 -> postgres:5432
 - pgvector is used for embedding storage and matching.
 - `jobs.analysis_kind` separates user-visible applications from admin-only candidate assessments.
 - Standard users only see `application` jobs. Admins can see `candidate_assessment` rows and may convert them to applications.
+- `jobs.application_stage` stores the current hiring stage of an application as one of `received`, `shortlisted`, `interviewed`, `offered`, `rejected`, defaulting to `received` for existing rows.
+- `application_stage_events` stores one row per real admin stage change: `job_id`, `from_stage`, `to_stage`, `changed_by_user_id`, and `created_at`, indexed by job and time. No API or UI reads this table yet.
 - `user_match_profiles` stores one searchable semantic profile per user, built from the latest resume plus application and analysis context.
 - Admin semantic user profiles use `vector(768)` for `text-embedding-nomic-embed-text-v1.5-embedding`; changing embedding dimensions requires a matching schema migration and index rebuild.
 - Admin user search embeds the search phrase, queries `match_user_match_profiles(...)`, and ranks matching users through a pgvector IVFFlat index while preserving exact text search as fallback. Text relevance ranks exact profile, title, skill, and evidence matches ahead of broad semantic matches.
@@ -89,6 +91,13 @@ browser -> nginx:443/TLS -> app-1:8787 / app-2:8787 -> postgres:5432
 4. `/api/admin/users/:userId/analyze/latest` analyzes the candidate's latest stored resume and creates a `candidate_assessment` job.
 5. Candidate assessment rows are visible to admins but are filtered out of standard user application lists, profile views, and user-facing search.
 6. `/api/admin/jobs/:jobId/convert-to-application` changes the assessment to an application when an admin decides it should become part of application history.
+
+## Application Stage Flow
+
+- The pipeline stages are `received`, `shortlisted`, `interviewed`, `offered`, and `rejected`, defined once in `src/shared/types.ts` and constrained by a check on `jobs.application_stage`.
+- `PATCH /api/admin/jobs/:jobId/stage` with a `{ stage }` body is admin-only: without a session it returns `401`, a standard user gets `403`, a missing job `404`, and an unknown stage or a `candidate_assessment` job `400`.
+- `sql/jobs/update_application_stage.sql` updates the stage and inserts the event row in one statement, only when the stage actually changes, so setting the current stage returns the unchanged job and writes no event.
+- Admin views render the stage badge plus a stage editor in the expanded application details; standard users render the badge with no control.
 
 ## Pagination Flow
 

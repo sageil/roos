@@ -3,6 +3,7 @@ SELECT
   j.user_id::int,
   j.job_posting_id::int,
   COALESCE(j.analysis_kind, 'application') AS analysis_kind,
+  j.application_stage,
   jp.title AS job_posting_title,
   u.name AS user_name,
   u.email AS user_email,

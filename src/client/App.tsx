@@ -43,6 +43,7 @@ import type {
   AppSettingsResponse,
   AdminOverviewResponse,
   AnalyzeResponse,
+  ApplicationStage,
   CreateJobPostingResponse,
   JobRecord,
   JobPostingApplicationsResponse,
@@ -102,6 +103,7 @@ import {
   formatLocalDateTime,
   privacyPreviewToForm,
   redactionTotalLabel,
+  requestApplicationStageChange,
   serializePrivacyRedactions,
   storedTheme,
   today,
@@ -1456,6 +1458,16 @@ export const App = () => {
     replaceJobInState((data as { job: JobRecord }).job);
   };
 
+  const changeApplicationStage = async (job: JobRecord, stage: ApplicationStage) => {
+    await requestApplicationStageChange({
+      jobId: job.id,
+      stage,
+      token,
+      fetchImpl: authenticatedFetch,
+      onUpdated: replaceJobInState
+    });
+  };
+
   const convertCandidateAssessmentToApplication = async (job: JobRecord) => {
     setError("");
     setApplicationSearchError("");
@@ -1900,6 +1912,7 @@ export const App = () => {
               onConvertToApplication={(job) => convertCandidateAssessmentToApplication(job)}
               onScheduleMeeting={openMeetingInvite}
               onSaveInterviewQuestions={(job, questions) => saveInterviewQuestions(job, questions)}
+              onChangeStage={(job, stage) => changeApplicationStage(job, stage)}
               canUseJob={user.role === "admin" ? undefined : hasNewerResumeForJob}
               useJobLabel={user.role === "admin" ? undefined : "Re-analyze with latest resume"}
             />
@@ -1947,6 +1960,7 @@ export const App = () => {
               onConvertToApplication={(job) => convertCandidateAssessmentToApplication(job)}
               onScheduleMeeting={openMeetingInvite}
               onSaveInterviewQuestions={(job, questions) => saveInterviewQuestions(job, questions)}
+              onChangeStage={(job, stage) => changeApplicationStage(job, stage)}
               isAdmin={user.role === "admin"}
               hasResume={hasProfileResume}
               postingApplicationActions={user.role === "admin" ? undefined : postingApplicationActions}
@@ -1971,6 +1985,7 @@ export const App = () => {
               onDownloadAssessment={(job) => void downloadAssessment(job)}
               onScheduleMeeting={openMeetingInvite}
               onSaveInterviewQuestions={(job, questions) => saveInterviewQuestions(job, questions)}
+              onChangeStage={(job, stage) => changeApplicationStage(job, stage)}
             />
           )}
 
@@ -2377,6 +2392,7 @@ export const App = () => {
                 onConvertToApplication={(job) => convertCandidateAssessmentToApplication(job)}
                 onScheduleMeeting={openMeetingInvite}
                 onSaveInterviewQuestions={(job, questions) => saveInterviewQuestions(job, questions)}
+                onChangeStage={(job, stage) => changeApplicationStage(job, stage)}
                 canUseJob={user.role === "admin" ? undefined : hasNewerResumeForJob}
                 useJobLabel={user.role === "admin" ? undefined : "Re-analyze with latest resume"}
               />

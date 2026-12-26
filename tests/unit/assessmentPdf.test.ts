@@ -49,6 +49,7 @@ const job: JobRecord = {
   userName: "Olivia Harris",
   userEmail: "olivia@example.com.au",
   status: "completed",
+  applicationStage: "received",
   applicationDate: "2026-06-14",
   jobTitle: "Veterinary Technician",
   jobPostingTitle: "Veterinary Technician - Companion Animal Clinic",

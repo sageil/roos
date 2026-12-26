@@ -86,6 +86,9 @@ export type PrivacyPreviewResponse = {
   characterCount: number;
 };
 
+export const applicationStages = ["received", "shortlisted", "interviewed", "offered", "rejected"] as const;
+export type ApplicationStage = (typeof applicationStages)[number];
+
 export type JobRecord = {
   id: number;
   userId?: number;
@@ -95,6 +98,7 @@ export type JobRecord = {
   userName?: string;
   userEmail?: string;
   status: "running" | "completed" | "failed";
+  applicationStage: ApplicationStage;
   applicationDate: string;
   jobTitle: string;
   jobDescription?: string;

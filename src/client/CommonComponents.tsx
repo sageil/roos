@@ -39,7 +39,7 @@ import { useEffect, useRef, useState } from "react";
 import type { JobRecord } from "../shared/types";
 import { themeLabels, themeOrder } from "./appConstants";
 import type { PrivacyRedactionForm, Status, ThemeName } from "./appTypes";
-import { fitLabel, fitTone, formatLocalDate } from "./appUtils";
+import { applicationStageLabel, applicationStageTone, fitLabel, fitTone, formatLocalDate } from "./appUtils";
 import { useInfiniteScroll } from "./useInfiniteScroll";
 
 export const JobFitBadge = ({ job }: { job: JobRecord }) =>
@@ -56,6 +56,13 @@ export const JobKindBadge = ({ job }: { job: JobRecord }) =>
     <StatusBadge tone="warning">Candidate assessment</StatusBadge>
   ) : (
     <StatusBadge tone="neutral">Application</StatusBadge>
+  );
+
+export const JobStageBadge = ({ job }: { job: JobRecord }) =>
+  job.analysisKind === "candidate_assessment" ? null : (
+    <StatusBadge tone={applicationStageTone(job.applicationStage)}>
+      {applicationStageLabel(job.applicationStage)}
+    </StatusBadge>
   );
 
 export const StatusBadge = ({

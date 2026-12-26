@@ -29,6 +29,7 @@ export const queries = {
     listForUser: loadSql("jobs", "list_for_user.sql"),
     get: loadSql("jobs", "get.sql"),
     search: loadSql("jobs", "search.sql"),
+    updateApplicationStage: loadSql("jobs", "update_application_stage.sql"),
     updateInterviewQuestions: loadSql("jobs", "update_interview_questions.sql")
   },
   jobPostings: {

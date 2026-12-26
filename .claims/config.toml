@@ -1,0 +1,41 @@
+[check.job_row_maps_application_stage]
+method = "test"
+runner = "vitest"
+launch = ["pnpm", "exec", "vitest", "run"]
+args = ["tests/unit/postgresStore.test.ts"]
+tests = ["postgresStore maps the application stage from a job row onto the job record"]
+
+[check.update_application_stage_reported]
+method = "test"
+runner = "vitest"
+launch = ["pnpm", "exec", "vitest", "run"]
+args = ["tests/unit/postgresStore.test.ts"]
+tests = ["postgresStore updates an application stage and records the admin who changed it", "postgresStore reports no stage change when the row is not an application or already at that stage"]
+
+[check.admin_stage_change_route]
+method = "test"
+runner = "junit"
+launch = ["bash", "-lc", "docker compose up --build --remove-orphans -d nginx && docker compose --profile test run --rm -e PLAYWRIGHT_JUNIT_OUTPUT_FILE=/app/test-results/stage-junit.xml playwright bash -lc \"corepack enable && corepack prepare pnpm@11.6.0 --activate && pnpm install --frozen-lockfile && pnpm exec playwright test tests/e2e/application-stage.spec.ts -g 'named stages' --reporter=junit\""]
+report = "test-results/stage-junit.xml"
+tests = ["lets only admins move an application through the named stages"]
+
+[check.application_stage_label]
+method = "test"
+runner = "vitest"
+launch = ["pnpm", "exec", "vitest", "run"]
+args = ["tests/unit/applicationStage.test.ts"]
+tests = ["application stage helpers labels each of the five application stages"]
+
+[check.application_stage_tone]
+method = "test"
+runner = "vitest"
+launch = ["pnpm", "exec", "vitest", "run"]
+args = ["tests/unit/applicationStage.test.ts"]
+tests = ["application stage helpers tones each of the five application stages"]
+
+[check.application_stage_change_request]
+method = "test"
+runner = "vitest"
+launch = ["pnpm", "exec", "vitest", "run"]
+args = ["tests/unit/applicationStage.test.ts"]
+tests = ["application stage helpers sends one PATCH for the chosen stage and resolves to the returned job", "application stage helpers rejects with the API error, or the default message when none is given, and returns no job"]

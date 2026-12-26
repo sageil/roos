@@ -40,6 +40,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type {
   AdminUserDetailRecord,
   AdminOverviewResponse,
+  ApplicationStage,
   JobRecord,
   JobPostingRecord,
   PublicAppSettings,
@@ -51,6 +52,7 @@ import {
   InfiniteListFooter,
   JobFitBadge,
   JobKindBadge,
+  JobStageBadge,
   MetricTile,
   StatusBadge
 } from "./CommonComponents";
@@ -75,7 +77,8 @@ export const AdminUsersPanel = ({
   onDownloadResume,
   onDownloadAssessment,
   onScheduleMeeting,
-  onSaveInterviewQuestions
+  onSaveInterviewQuestions,
+  onChangeStage
 }: {
   users: AdminUserDetailRecord[];
   search: string;
@@ -89,6 +92,7 @@ export const AdminUsersPanel = ({
   onDownloadAssessment: (job: JobRecord) => void;
   onScheduleMeeting: (job: JobRecord) => void;
   onSaveInterviewQuestions: (job: JobRecord, questions: string[]) => Promise<void> | void;
+  onChangeStage?: (job: JobRecord, stage: ApplicationStage) => Promise<void> | void;
 }) => {
   const [expandedApplicationId, setExpandedApplicationId] = useState<number | null>(null);
 
@@ -224,7 +228,10 @@ export const AdminUsersPanel = ({
                                   <span>{formatLocalDate(job.applicationDate)} | {job.status}</span>
                                   {job.jobPostingTitle && <span>Posting: {job.jobPostingTitle}</span>}
                                 </span>
-                                <JobFitBadge job={job} />
+                                <span className="application-summary-badges">
+                                  <JobStageBadge job={job} />
+                                  <JobFitBadge job={job} />
+                                </span>
                               </button>
 
                               {!expanded && job.llmRecommendation && (
@@ -238,6 +245,7 @@ export const AdminUsersPanel = ({
                                   onDownloadAssessment={onDownloadAssessment}
                                   onScheduleMeeting={onScheduleMeeting}
                                   onSaveInterviewQuestions={onSaveInterviewQuestions}
+                                  onChangeStage={onChangeStage}
                                 />
                               )}
                             </article>
@@ -275,6 +283,7 @@ export const PostingApplicationsPanel = ({
   onConvertToApplication,
   onScheduleMeeting,
   onSaveInterviewQuestions,
+  onChangeStage,
   embedded = false
 }: {
   posting?: JobPostingRecord;
@@ -288,6 +297,7 @@ export const PostingApplicationsPanel = ({
   onConvertToApplication?: (job: JobRecord) => Promise<void> | void;
   onScheduleMeeting?: (job: JobRecord) => void;
   onSaveInterviewQuestions?: (job: JobRecord, questions: string[]) => Promise<void> | void;
+  onChangeStage?: (job: JobRecord, stage: ApplicationStage) => Promise<void> | void;
   embedded?: boolean;
 }) => {
   const [expandedJobId, setExpandedJobId] = useState<number | null>(jobs[0]?.id ?? null);
@@ -351,6 +361,7 @@ export const PostingApplicationsPanel = ({
                   </span>
                   <span className="application-summary-badges">
                     <JobKindBadge job={job} />
+                    <JobStageBadge job={job} />
                     <JobFitBadge job={job} />
                   </span>
                 </button>
@@ -367,6 +378,7 @@ export const PostingApplicationsPanel = ({
 	                    onConvertToApplication={onConvertToApplication}
 	                    onScheduleMeeting={onScheduleMeeting}
 	                    onSaveInterviewQuestions={onSaveInterviewQuestions}
+	                    onChangeStage={onChangeStage}
 	                  />
                 )}
               </article>
@@ -401,7 +413,8 @@ export const ApplicationSearchPanel = ({
   onDownloadAssessment,
   onConvertToApplication,
   onScheduleMeeting,
-  onSaveInterviewQuestions
+  onSaveInterviewQuestions,
+  onChangeStage
 }: {
   jobs: JobRecord[];
   search: string;
@@ -419,6 +432,7 @@ export const ApplicationSearchPanel = ({
   onConvertToApplication?: (job: JobRecord) => Promise<void> | void;
   onScheduleMeeting?: (job: JobRecord) => void;
   onSaveInterviewQuestions?: (job: JobRecord, questions: string[]) => Promise<void> | void;
+  onChangeStage?: (job: JobRecord, stage: ApplicationStage) => Promise<void> | void;
 }) => {
   const [expandedJobId, setExpandedJobId] = useState<number | null>(jobs[0]?.id ?? null);
 
@@ -501,6 +515,7 @@ export const ApplicationSearchPanel = ({
                     </span>
                     <span className="application-summary-badges">
                       {isAdmin && <JobKindBadge job={job} />}
+                      <JobStageBadge job={job} />
                       <JobFitBadge job={job} />
                     </span>
                   </button>
@@ -520,6 +535,7 @@ export const ApplicationSearchPanel = ({
                       onConvertToApplication={isAdmin ? onConvertToApplication : undefined}
                       onScheduleMeeting={isAdmin ? onScheduleMeeting : undefined}
                       onSaveInterviewQuestions={isAdmin ? onSaveInterviewQuestions : undefined}
+                      onChangeStage={isAdmin ? onChangeStage : undefined}
                     />
                   )}
                 </article>
@@ -560,6 +576,7 @@ export const JobSearchPanel = ({
   onConvertToApplication,
   onScheduleMeeting,
   onSaveInterviewQuestions,
+  onChangeStage,
   isAdmin,
   hasResume,
   postingApplicationActions,
@@ -585,6 +602,7 @@ export const JobSearchPanel = ({
   onConvertToApplication?: (job: JobRecord) => Promise<void> | void;
   onScheduleMeeting?: (job: JobRecord) => void;
   onSaveInterviewQuestions?: (job: JobRecord, questions: string[]) => Promise<void> | void;
+  onChangeStage?: (job: JobRecord, stage: ApplicationStage) => Promise<void> | void;
   isAdmin: boolean;
   hasResume: boolean;
   postingApplicationActions?: Map<number, PostingApplicationAction>;
@@ -724,6 +742,7 @@ export const JobSearchPanel = ({
                     onConvertToApplication={onConvertToApplication}
                     onScheduleMeeting={onScheduleMeeting}
                     onSaveInterviewQuestions={onSaveInterviewQuestions}
+                    onChangeStage={onChangeStage}
                     embedded
                   />
                 )}

@@ -1,4 +1,4 @@
-import type { EvidenceChunk, JobRecord, ResumeAnalysis } from "../shared/types.js";
+import type { ApplicationStage, EvidenceChunk, JobRecord, ResumeAnalysis } from "../shared/types.js";
 import type { TextChunk } from "./chunking.js";
 import { config } from "./config.js";
 import { checkPostgres, connectPostgres, queryPostgres, withPostgres } from "./database.js";
@@ -19,6 +19,7 @@ type JobRow = {
   user_name: string | null;
   user_email: string | null;
   status: JobStatus;
+  application_stage?: ApplicationStage | null;
   application_date: string;
   job_title: string;
   job_description: string | null;
@@ -99,6 +100,7 @@ const parseAnalysis = (analysisJson: ResumeAnalysis | string | null): ResumeAnal
   }
 };
 
+// claim(job_row_maps_application_stage): for any job row, the job record's applicationStage is the row's application_stage, or received when the row has none
 const mapRow = (row: JobRow): JobRecord => ({
   id: row.id,
   userId: row.user_id ?? undefined,
@@ -108,6 +110,7 @@ const mapRow = (row: JobRow): JobRecord => ({
   userName: row.user_name ?? undefined,
   userEmail: row.user_email ?? undefined,
   status: row.status,
+  applicationStage: row.application_stage ?? "received",
   applicationDate: row.application_date,
   jobTitle: row.job_title,
   jobDescription: row.job_description ?? undefined,
@@ -261,6 +264,25 @@ export const getLatestApplicationForUserPosting = async ({
     );
     const row = result.rows[0];
     return row ? { id: row.id, createdAt: row.created_at } : undefined;
+  });
+
+// claim(update_application_stage_reported): calls the stage update query once with the job id, stage, and admin id, and returns true only when the query reports a changed row
+export const updateApplicationStage = async ({
+  id,
+  stage,
+  changedByUserId
+}: {
+  id: number;
+  stage: ApplicationStage;
+  changedByUserId: number;
+}): Promise<boolean> =>
+  withPostgres(async () => {
+    const result = await queryPostgres<{ changed: boolean }>(
+      queries.jobs.updateApplicationStage,
+      [id, stage, changedByUserId]
+    );
+
+    return result.rows[0]?.changed ?? false;
   });
 
 export const updateJobInterviewQuestions = async ({

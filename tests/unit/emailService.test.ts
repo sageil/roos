@@ -32,6 +32,7 @@ const job: JobRecord = {
   userName: "Priya Patel",
   userEmail: "priya@example.com.au",
   status: "completed",
+  applicationStage: "received",
   applicationDate: "2026-06-14",
   jobTitle: "Veterinary Receptionist",
   jobDescription: "Manage client intake, appointment scheduling, and phone triage.",

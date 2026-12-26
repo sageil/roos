@@ -1,4 +1,6 @@
+import * as fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { applicationStages } from "../../src/shared/types.js";
 import type { ResumeAnalysis } from "../../src/shared/types.js";
 
 const { connectPostgres, queryPostgres, withPostgres } = vi.hoisted(() => ({
@@ -39,6 +41,7 @@ vi.mock("../../src/server/sql.js", () => ({
       listForPosting: "jobs.listForPosting",
       listForUser: "jobs.listForUser",
       search: "jobs.search",
+      updateApplicationStage: "jobs.updateApplicationStage",
       updateInterviewQuestions: "jobs.updateInterviewQuestions"
     },
     resumeChunks: {
@@ -70,6 +73,7 @@ import {
   queryJobEvidence,
   searchJobs,
   storeResumeChunks,
+  updateApplicationStage,
   updateJobInterviewQuestions,
   upsertCachedAnalysis
 } from "../../src/server/postgresStore.js";
@@ -83,6 +87,7 @@ const jobRow = {
   user_name: "Priya Patel",
   user_email: "priya@example.com.au",
   status: "completed" as const,
+  application_stage: "shortlisted" as const,
   application_date: "2026-06-14",
   job_title: "Veterinary Receptionist",
   job_description: "Manage client intake and appointment scheduling",
@@ -256,6 +261,7 @@ describe("postgresStore", () => {
         userName: "Priya Patel",
         userEmail: "priya@example.com.au",
         status: "completed",
+        applicationStage: "shortlisted",
         applicationDate: "2026-06-14",
         jobTitle: "Veterinary Receptionist",
         jobDescription: "Manage client intake and appointment scheduling",
@@ -272,6 +278,65 @@ describe("postgresStore", () => {
       }
     ]);
     expect(queryPostgres).toHaveBeenCalledWith("jobs.listAll", [50, 0]);
+  });
+
+  it("maps the application stage from a job row onto the job record", async () => {
+    const stage = fc.option(fc.constantFrom(...applicationStages), { nil: null });
+
+    await fc.assert(
+      fc.asyncProperty(stage, fc.option(stage, { nil: undefined }), async (applicationStage, missingStage) => {
+        queryPostgres.mockResolvedValueOnce({
+          rows: [{ ...jobRow, application_stage: applicationStage }]
+        });
+
+        const [listed] = await listJobs({ userId: 7, role: "admin", limit: 1 });
+        expect(listed.applicationStage).toBe(applicationStage ?? "received");
+
+        const { application_stage: omitted, ...rowWithoutStage } = jobRow;
+        queryPostgres.mockResolvedValueOnce({
+          rows: [missingStage === undefined ? rowWithoutStage : { ...jobRow, application_stage: missingStage }]
+        });
+
+        const [read] = await listJobs({ userId: 7, role: "admin", limit: 1 });
+        expect(read.applicationStage).toBe(missingStage ?? "received");
+      }),
+      { numRuns: 50, examples: [["received", null], ["rejected", undefined]] }
+    );
+  });
+
+  it("updates an application stage and records the admin who changed it", async () => {
+    queryPostgres.mockResolvedValueOnce({ rows: [{ changed: true }] });
+
+    await expect(
+      updateApplicationStage({ id: 12, stage: "interviewed", changedByUserId: 5 })
+    ).resolves.toBe(true);
+    expect(queryPostgres).toHaveBeenCalledWith("jobs.updateApplicationStage", [
+      12,
+      "interviewed",
+      5
+    ]);
+  });
+
+  it("reports no stage change when the row is not an application or already at that stage", async () => {
+    queryPostgres.mockResolvedValueOnce({ rows: [{ changed: false }] });
+    queryPostgres.mockResolvedValueOnce({ rows: [] });
+
+    await expect(
+      updateApplicationStage({ id: 12, stage: "received", changedByUserId: 5 })
+    ).resolves.toBe(false);
+    await expect(
+      updateApplicationStage({ id: 13, stage: "offered", changedByUserId: 5 })
+    ).resolves.toBe(false);
+    expect(queryPostgres).toHaveBeenNthCalledWith(1, "jobs.updateApplicationStage", [
+      12,
+      "received",
+      5
+    ]);
+    expect(queryPostgres).toHaveBeenNthCalledWith(2, "jobs.updateApplicationStage", [
+      13,
+      "offered",
+      5
+    ]);
   });
 
   it("maps stored analysis JSON onto listed jobs", async () => {
