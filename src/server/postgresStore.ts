@@ -1,4 +1,4 @@
-import type { ApplicationStage, EvidenceChunk, JobRecord, ResumeAnalysis } from "../shared/types.js";
+import type { ApplicationStage, ApplicationStageEventRecord, EvidenceChunk, JobRecord, ResumeAnalysis } from "../shared/types.js";
 import type { TextChunk } from "./chunking.js";
 import { config } from "./config.js";
 import { checkPostgres, connectPostgres, queryPostgres, withPostgres } from "./database.js";
@@ -52,6 +52,15 @@ type ExistsRow = {
 
 type LatestApplicationRow = {
   id: number;
+  created_at: string;
+};
+
+type StageEventRow = {
+  id: number;
+  job_id: number;
+  from_stage: ApplicationStage;
+  to_stage: ApplicationStage;
+  changed_by_name: string | null;
   created_at: string;
 };
 
@@ -283,6 +292,24 @@ export const updateApplicationStage = async ({
     );
 
     return result.rows[0]?.changed ?? false;
+  });
+
+// claim(stage_events_store_mapping): calls the stage-events query once with the job id and maps each row to an event with its id, job id, from and to stages, changer name or undefined when the row has none, and created timestamp
+export const listApplicationStageEvents = async (jobId: number): Promise<ApplicationStageEventRecord[]> =>
+  withPostgres(async () => {
+    const result = await queryPostgres<StageEventRow>(
+      queries.jobs.listStageEvents,
+      [jobId]
+    );
+
+    return result.rows.map((row) => ({
+      id: row.id,
+      jobId: row.job_id,
+      fromStage: row.from_stage,
+      toStage: row.to_stage,
+      changedByName: row.changed_by_name ?? undefined,
+      createdAt: row.created_at
+    }));
   });
 
 export const updateJobInterviewQuestions = async ({

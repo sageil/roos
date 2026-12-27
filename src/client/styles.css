@@ -2514,6 +2514,30 @@ h1 {
   gap: 8px;
 }
 
+.stage-timeline {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.stage-timeline li {
+  display: grid;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.stage-timeline-change {
+  font-weight: 800;
+}
+
+.stage-timeline-meta {
+  color: var(--muted);
+}
+
 .application-actions {
   display: flex;
   flex-wrap: wrap;

@@ -46,3 +46,24 @@ runner = "vitest"
 launch = ["pnpm", "exec", "vitest", "run"]
 args = ["tests/unit/applicationStage.test.ts"]
 tests = ["application stage helpers sends one PATCH for the chosen stage and resolves to the returned job", "application stage helpers rejects with the API error, or the default message when none is given, and returns no job"]
+
+[check.stage_events_store_mapping]
+method = "test"
+runner = "vitest"
+launch = ["pnpm", "exec", "vitest", "run"]
+args = ["tests/unit/postgresStore.test.ts"]
+tests = ["postgresStore lists stage events for a job and maps each row"]
+
+[check.application_stage_events_request]
+method = "test"
+runner = "vitest"
+launch = ["pnpm", "exec", "vitest", "run"]
+args = ["tests/unit/applicationStage.test.ts"]
+tests = ["application stage helpers sends one GET for the chosen job's stage events and resolves to the returned events", "application stage helpers rejects with the API error, or the default message when none is given, and returns no events"]
+
+[check.stage_events_route_access]
+method = "test"
+runner = "junit"
+launch = ["bash", "-lc", "docker compose up --build --remove-orphans -d nginx && docker compose --profile test run --rm -e PLAYWRIGHT_JUNIT_OUTPUT_FILE=/app/test-results/stage-history-junit.xml playwright bash -lc \"corepack enable && corepack prepare pnpm@11.6.0 --activate && pnpm install --frozen-lockfile && pnpm exec playwright test tests/e2e/application-stage.spec.ts -g 'stage history' --reporter=junit\""]
+report = "test-results/stage-history-junit.xml"
+tests = ["serves an application's stage history newest first to its owner and admins only"]

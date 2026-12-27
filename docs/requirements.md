@@ -50,10 +50,11 @@ Roos helps users compare resumes against job profiles and gives admins a structu
 - Stage changes are admin-only; standard users never see a stage control.
 - Candidates see their current stage badge on their own applications.
 - Every admin stage change is recorded as a stored stage-change event with the previous stage, new stage, admin, and timestamp.
+- Users and admins can review an application's stored stage changes, newest first, in the expanded application details; the admin who made each change is shown only to admins.
 - Setting the stage an application already has leaves the application unchanged and records no stage-change event.
 - Candidate assessments keep the received default internally and show no stage badge or stage control; an assessment gets a stage only once it is converted to an application.
 - Creating or converting an application starts it at received with no stage-change event.
-- The pipeline includes no stage filter on application lists, no stage history UI, and no notification on a stage change.
+- The pipeline includes no stage filter on application lists and no notification on a stage change.
 
 ## UI Themes
 

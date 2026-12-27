@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { applicationStages } from "../shared/types";
-import type { ApplicationStage, JobRecord, RequirementAssessment, ResumeAnalysis } from "../shared/types";
+import type { ApplicationStage, ApplicationStageEventRecord, JobRecord, RequirementAssessment, ResumeAnalysis } from "../shared/types";
 import {
   InfiniteListFooter,
   JobFitBadge,
@@ -46,7 +46,7 @@ import {
   StatusBadge
 } from "./CommonComponents";
 import type { Status } from "./appTypes";
-import { applicationStageLabel, evidenceRelevanceLabel, formatLocalDate } from "./appUtils";
+import { applicationStageLabel, evidenceRelevanceLabel, formatLocalDate, formatLocalDateTime } from "./appUtils";
 
 export const ApplicationMeta = ({
   label,
@@ -409,6 +409,72 @@ export const ApplicationAnalysisDetails = ({
   </div>
 );
 
+export const ApplicationStageTimeline = ({
+  jobId,
+  refreshKey,
+  showChangerName,
+  loadEvents
+}: {
+  jobId: number;
+  refreshKey: string;
+  showChangerName: boolean;
+  loadEvents: (jobId: number) => Promise<ApplicationStageEventRecord[]>;
+}) => {
+  const [events, setEvents] = useState<ApplicationStageEventRecord[]>([]);
+  const [status, setStatus] = useState<Status>("loading");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setStatus("loading");
+    setError("");
+    loadEvents(jobId)
+      .then((loaded) => {
+        if (active) {
+          setEvents(loaded);
+          setStatus("success");
+        }
+      })
+      .catch((caught) => {
+        if (active) {
+          setStatus("error");
+          setError(caught instanceof Error ? caught.message : "Application stage history load failed.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [jobId, refreshKey]);
+
+  if (status === "loading") {
+    return <p className="muted">Loading stage history…</p>;
+  }
+
+  if (status === "error") {
+    return <p className="compact-notice error">{error}</p>;
+  }
+
+  if (events.length === 0) {
+    return <p className="muted">No stage changes recorded yet.</p>;
+  }
+
+  return (
+    <ol className="stage-timeline" aria-label="Stage history">
+      {events.map((event) => (
+        <li key={event.id}>
+          <span className="stage-timeline-change">
+            {applicationStageLabel(event.fromStage)} → {applicationStageLabel(event.toStage)}
+          </span>
+          <span className="stage-timeline-meta">
+            {formatLocalDateTime(event.createdAt)}
+            {showChangerName && event.changedByName ? ` | ${event.changedByName}` : ""}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+};
+
 export const ApplicationDetailsBody = ({
   job,
   isAdmin,
@@ -419,7 +485,8 @@ export const ApplicationDetailsBody = ({
   onConvertToApplication,
   onScheduleMeeting,
   onSaveInterviewQuestions,
-  onChangeStage
+  onChangeStage,
+  loadStageEvents
 }: {
   job: JobRecord;
   isAdmin: boolean;
@@ -431,6 +498,7 @@ export const ApplicationDetailsBody = ({
   onScheduleMeeting?: (job: JobRecord) => void;
   onSaveInterviewQuestions?: (job: JobRecord, questions: string[]) => Promise<void> | void;
   onChangeStage?: (job: JobRecord, stage: ApplicationStage) => Promise<void> | void;
+  loadStageEvents?: (jobId: number) => Promise<ApplicationStageEventRecord[]>;
 }) => {
   const showUseJob = Boolean(onUseJob && (!canUseJob || canUseJob(job)));
   const useJobButtonLabel = isAdmin ? "Assess a candidate" : useJobLabel ?? "Re-analyze with latest resume";
@@ -456,6 +524,14 @@ export const ApplicationDetailsBody = ({
             <ApplicationStageEditor
               stage={job.applicationStage}
               onSave={(stage) => onChangeStage(job, stage)}
+            />
+          )}
+          {loadStageEvents && (
+            <ApplicationStageTimeline
+              jobId={job.id}
+              refreshKey={`${job.updatedAt}:${job.applicationStage}`}
+              showChangerName={isAdmin}
+              loadEvents={loadStageEvents}
             />
           )}
         </section>
@@ -551,7 +627,8 @@ export const ProfileApplications = ({
   onConvertToApplication,
   onScheduleMeeting,
   onSaveInterviewQuestions,
-  onChangeStage
+  onChangeStage,
+  loadStageEvents
 }: {
   jobs: JobRecord[];
   status: Status;
@@ -566,6 +643,7 @@ export const ProfileApplications = ({
   onScheduleMeeting?: (job: JobRecord) => void;
   onSaveInterviewQuestions?: (job: JobRecord, questions: string[]) => Promise<void> | void;
   onChangeStage?: (job: JobRecord, stage: ApplicationStage) => Promise<void> | void;
+  loadStageEvents?: (jobId: number) => Promise<ApplicationStageEventRecord[]>;
 }) => {
   const [expandedJobId, setExpandedJobId] = useState<number | null>(jobs[0]?.id ?? null);
 
@@ -633,6 +711,7 @@ export const ProfileApplications = ({
                     onScheduleMeeting={isAdmin ? onScheduleMeeting : undefined}
                     onSaveInterviewQuestions={isAdmin ? onSaveInterviewQuestions : undefined}
                     onChangeStage={isAdmin ? onChangeStage : undefined}
+                    loadStageEvents={loadStageEvents}
                   />
                 )}
               </article>

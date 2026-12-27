@@ -89,6 +89,19 @@ export type PrivacyPreviewResponse = {
 export const applicationStages = ["received", "shortlisted", "interviewed", "offered", "rejected"] as const;
 export type ApplicationStage = (typeof applicationStages)[number];
 
+export type ApplicationStageEventRecord = {
+  id: number;
+  jobId: number;
+  fromStage: ApplicationStage;
+  toStage: ApplicationStage;
+  changedByName?: string;
+  createdAt: string;
+};
+
+export type ApplicationStageEventsResponse = {
+  events: ApplicationStageEventRecord[];
+};
+
 export type JobRecord = {
   id: number;
   userId?: number;

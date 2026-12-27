@@ -1,4 +1,4 @@
-import type { ApplicationStage, JobRecord, PrivacyPreviewResponse, UserRecord } from "../shared/types";
+import type { ApplicationStage, ApplicationStageEventRecord, ApplicationStageEventsResponse, JobRecord, PrivacyPreviewResponse, UserRecord } from "../shared/types";
 import { defaultAuthenticatedView, themeOrder, themeStorageKey } from "./appConstants";
 import type { ActiveView, PrivacyRedactionForm, ThemeName } from "./appTypes";
 
@@ -246,4 +246,29 @@ export const requestApplicationStageChange = async ({
   const updatedJob = (data as { job: JobRecord }).job;
   onUpdated(updatedJob);
   return updatedJob;
+};
+
+// claim(application_stage_events_request): for any job id from 1 to 1000000 and token, sends one GET to /api/jobs/<id>/stage-events with the bearer token; when ok resolves to the returned events, otherwise rejects with the API error or "Application stage history load failed."
+export const fetchApplicationStageEvents = async ({
+  jobId,
+  token,
+  fetchImpl
+}: {
+  jobId: number;
+  token: string;
+  fetchImpl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}): Promise<ApplicationStageEventRecord[]> => {
+  const response = await fetchImpl(`/api/jobs/${jobId}/stage-events`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  });
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error((data as { error?: string }).error || "Application stage history load failed.");
+  }
+
+  return (data as ApplicationStageEventsResponse).events;
 };

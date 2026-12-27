@@ -44,7 +44,7 @@ browser -> nginx:443/TLS -> app-1:8787 / app-2:8787 -> postgres:5432
 - `jobs.analysis_kind` separates user-visible applications from admin-only candidate assessments.
 - Standard users only see `application` jobs. Admins can see `candidate_assessment` rows and may convert them to applications.
 - `jobs.application_stage` stores the current hiring stage of an application as one of `received`, `shortlisted`, `interviewed`, `offered`, `rejected`, defaulting to `received` for existing rows.
-- `application_stage_events` stores one row per real admin stage change: `job_id`, `from_stage`, `to_stage`, `changed_by_user_id`, and `created_at`, indexed by job and time. No API or UI reads this table yet.
+- `application_stage_events` stores one row per real admin stage change: `job_id`, `from_stage`, `to_stage`, `changed_by_user_id`, and `created_at`, indexed by job and time. `GET /api/jobs/:jobId/stage-events` reads them newest first for the application's owner or an admin.
 - `user_match_profiles` stores one searchable semantic profile per user, built from the latest resume plus application and analysis context.
 - Admin semantic user profiles use `vector(768)` for `text-embedding-nomic-embed-text-v1.5-embedding`; changing embedding dimensions requires a matching schema migration and index rebuild.
 - Admin user search embeds the search phrase, queries `match_user_match_profiles(...)`, and ranks matching users through a pgvector IVFFlat index while preserving exact text search as fallback. Text relevance ranks exact profile, title, skill, and evidence matches ahead of broad semantic matches.
@@ -98,6 +98,7 @@ browser -> nginx:443/TLS -> app-1:8787 / app-2:8787 -> postgres:5432
 - `PATCH /api/admin/jobs/:jobId/stage` with a `{ stage }` body is admin-only: without a session it returns `401`, a standard user gets `403`, a missing job `404`, and an unknown stage or a `candidate_assessment` job `400`.
 - `sql/jobs/update_application_stage.sql` updates the stage and inserts the event row in one statement, only when the stage actually changes, so setting the current stage returns the unchanged job and writes no event.
 - Admin views render the stage badge plus a stage editor in the expanded application details; standard users render the badge with no control.
+- The expanded application details load `GET /api/jobs/:jobId/stage-events` and show each stored stage change newest first; the admin name is shown only to admins.
 
 ## Pagination Flow
 

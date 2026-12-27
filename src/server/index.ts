@@ -15,7 +15,7 @@ import { sendMeetingInvite } from "./emailService.js";
 import { matchJobPostingsBySemanticQuery, refreshJobPostingMatchProfile } from "./jobPostingMatchProfiles.js";
 import { createJobPosting, getActiveJobPosting, listJobPostings } from "./jobPostingStore.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
-import { checkPostgres, completeJob, convertJobToApplication, createJob, failJob, getJob, getLatestApplicationForUserPosting, hasJobForUserPosting, listJobs, listJobsForPosting, searchJobs, updateApplicationStage, updateJobInterviewQuestions, type JobAnalysisKind } from "./postgresStore.js";
+import { checkPostgres, completeJob, convertJobToApplication, createJob, failJob, getJob, getLatestApplicationForUserPosting, hasJobForUserPosting, listApplicationStageEvents, listJobs, listJobsForPosting, searchJobs, updateApplicationStage, updateJobInterviewQuestions, type JobAnalysisKind } from "./postgresStore.js";
 import { detectResumePrivacy, redactResumePrivacy, type PrivacyRedactionInput } from "./privacyRedaction.js";
 import { createResumeVersion, getLatestResumeVersion, getResumeVersionDownload, listResumeVersions } from "./resumeVersionStore.js";
 import { createSession, deleteSession, findUserBySessionToken } from "./sessions.js";
@@ -1185,6 +1185,35 @@ app.patch("/api/admin/jobs/:jobId/stage", requireAuth, requireAdmin, async (requ
     response.json({ job: updatedJob });
   } catch (error) {
     const message = errorMessage(error, "Application stage update failed.");
+    response.status(400).json({ error: message });
+  }
+});
+
+// claim(stage_events_route_access): GET returns an application's stored stage changes newest first with each changer's name to its owner and to an admin; without a session 401, another user's or a missing job 404, and a candidate assessment 400 when asked by an admin
+app.get("/api/jobs/:jobId/stage-events", requireAuth, async (request, response) => {
+  const { user } = request as AuthenticatedRequest;
+  const jobId = parsePositiveIntegerParam(request.params.jobId);
+  if (!Number.isSafeInteger(jobId) || jobId <= 0) {
+    response.status(400).json({ error: "Choose a valid application." });
+    return;
+  }
+
+  try {
+    const job = await getJob({ id: jobId, userId: user.id, role: user.role });
+    if (!job) {
+      response.status(404).json({ error: "Application not found." });
+      return;
+    }
+
+    if (job.analysisKind !== "application") {
+      response.status(400).json({ error: "Only applications have a stage history." });
+      return;
+    }
+
+    const events = await listApplicationStageEvents(jobId);
+    response.json({ events });
+  } catch (error) {
+    const message = errorMessage(error, "Application stage history load failed.");
     response.status(400).json({ error: message });
   }
 });

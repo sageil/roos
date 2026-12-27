@@ -41,6 +41,7 @@ import type {
   AdminUserDetailRecord,
   AdminOverviewResponse,
   ApplicationStage,
+  ApplicationStageEventRecord,
   JobRecord,
   JobPostingRecord,
   PublicAppSettings,
@@ -78,7 +79,8 @@ export const AdminUsersPanel = ({
   onDownloadAssessment,
   onScheduleMeeting,
   onSaveInterviewQuestions,
-  onChangeStage
+  onChangeStage,
+  loadStageEvents
 }: {
   users: AdminUserDetailRecord[];
   search: string;
@@ -93,6 +95,7 @@ export const AdminUsersPanel = ({
   onScheduleMeeting: (job: JobRecord) => void;
   onSaveInterviewQuestions: (job: JobRecord, questions: string[]) => Promise<void> | void;
   onChangeStage?: (job: JobRecord, stage: ApplicationStage) => Promise<void> | void;
+  loadStageEvents?: (jobId: number) => Promise<ApplicationStageEventRecord[]>;
 }) => {
   const [expandedApplicationId, setExpandedApplicationId] = useState<number | null>(null);
 
@@ -246,6 +249,7 @@ export const AdminUsersPanel = ({
                                   onScheduleMeeting={onScheduleMeeting}
                                   onSaveInterviewQuestions={onSaveInterviewQuestions}
                                   onChangeStage={onChangeStage}
+                                  loadStageEvents={loadStageEvents}
                                 />
                               )}
                             </article>
@@ -284,6 +288,7 @@ export const PostingApplicationsPanel = ({
   onScheduleMeeting,
   onSaveInterviewQuestions,
   onChangeStage,
+  loadStageEvents,
   embedded = false
 }: {
   posting?: JobPostingRecord;
@@ -298,6 +303,7 @@ export const PostingApplicationsPanel = ({
   onScheduleMeeting?: (job: JobRecord) => void;
   onSaveInterviewQuestions?: (job: JobRecord, questions: string[]) => Promise<void> | void;
   onChangeStage?: (job: JobRecord, stage: ApplicationStage) => Promise<void> | void;
+  loadStageEvents?: (jobId: number) => Promise<ApplicationStageEventRecord[]>;
   embedded?: boolean;
 }) => {
   const [expandedJobId, setExpandedJobId] = useState<number | null>(jobs[0]?.id ?? null);
@@ -379,6 +385,7 @@ export const PostingApplicationsPanel = ({
 	                    onScheduleMeeting={onScheduleMeeting}
 	                    onSaveInterviewQuestions={onSaveInterviewQuestions}
 	                    onChangeStage={onChangeStage}
+	                    loadStageEvents={loadStageEvents}
 	                  />
                 )}
               </article>
@@ -414,7 +421,8 @@ export const ApplicationSearchPanel = ({
   onConvertToApplication,
   onScheduleMeeting,
   onSaveInterviewQuestions,
-  onChangeStage
+  onChangeStage,
+  loadStageEvents
 }: {
   jobs: JobRecord[];
   search: string;
@@ -433,6 +441,7 @@ export const ApplicationSearchPanel = ({
   onScheduleMeeting?: (job: JobRecord) => void;
   onSaveInterviewQuestions?: (job: JobRecord, questions: string[]) => Promise<void> | void;
   onChangeStage?: (job: JobRecord, stage: ApplicationStage) => Promise<void> | void;
+  loadStageEvents?: (jobId: number) => Promise<ApplicationStageEventRecord[]>;
 }) => {
   const [expandedJobId, setExpandedJobId] = useState<number | null>(jobs[0]?.id ?? null);
 
@@ -536,6 +545,7 @@ export const ApplicationSearchPanel = ({
                       onScheduleMeeting={isAdmin ? onScheduleMeeting : undefined}
                       onSaveInterviewQuestions={isAdmin ? onSaveInterviewQuestions : undefined}
                       onChangeStage={isAdmin ? onChangeStage : undefined}
+                      loadStageEvents={loadStageEvents}
                     />
                   )}
                 </article>
@@ -580,7 +590,8 @@ export const JobSearchPanel = ({
   isAdmin,
   hasResume,
   postingApplicationActions,
-  onViewOwnApplication
+  onViewOwnApplication,
+  loadStageEvents
 }: {
   postings: JobPostingRecord[];
   search: string;
@@ -607,6 +618,7 @@ export const JobSearchPanel = ({
   hasResume: boolean;
   postingApplicationActions?: Map<number, PostingApplicationAction>;
   onViewOwnApplication?: (job: JobRecord) => void;
+  loadStageEvents?: (jobId: number) => Promise<ApplicationStageEventRecord[]>;
 }) => {
   const applicationsPanelRef = useRef<HTMLElement | null>(null);
 
@@ -743,6 +755,7 @@ export const JobSearchPanel = ({
                     onScheduleMeeting={onScheduleMeeting}
                     onSaveInterviewQuestions={onSaveInterviewQuestions}
                     onChangeStage={onChangeStage}
+                    loadStageEvents={loadStageEvents}
                     embedded
                   />
                 )}

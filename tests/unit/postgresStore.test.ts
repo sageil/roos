@@ -40,6 +40,7 @@ vi.mock("../../src/server/sql.js", () => ({
       listAll: "jobs.listAll",
       listForPosting: "jobs.listForPosting",
       listForUser: "jobs.listForUser",
+      listStageEvents: "jobs.listStageEvents",
       search: "jobs.search",
       updateApplicationStage: "jobs.updateApplicationStage",
       updateInterviewQuestions: "jobs.updateInterviewQuestions"
@@ -67,6 +68,7 @@ import {
   getJob,
   getLatestApplicationForUserPosting,
   hasJobForUserPosting,
+  listApplicationStageEvents,
   listJobsForPosting,
   listJobs,
   queryMatchingJobIds,
@@ -337,6 +339,50 @@ describe("postgresStore", () => {
       "offered",
       5
     ]);
+  });
+
+  it("lists stage events for a job and maps each row", async () => {
+    queryPostgres.mockResolvedValueOnce({
+      rows: [
+        {
+          id: 9,
+          job_id: 12,
+          from_stage: "shortlisted",
+          to_stage: "interviewed",
+          changed_by_name: "Admin User",
+          created_at: "2026-06-15T09:30:00.000Z"
+        },
+        {
+          id: 8,
+          job_id: 12,
+          from_stage: "received",
+          to_stage: "shortlisted",
+          changed_by_name: null,
+          created_at: "2026-06-14T08:00:00.000Z"
+        }
+      ]
+    });
+
+    await expect(listApplicationStageEvents(12)).resolves.toEqual([
+      {
+        id: 9,
+        jobId: 12,
+        fromStage: "shortlisted",
+        toStage: "interviewed",
+        changedByName: "Admin User",
+        createdAt: "2026-06-15T09:30:00.000Z"
+      },
+      {
+        id: 8,
+        jobId: 12,
+        fromStage: "received",
+        toStage: "shortlisted",
+        changedByName: undefined,
+        createdAt: "2026-06-14T08:00:00.000Z"
+      }
+    ]);
+    expect(queryPostgres).toHaveBeenCalledTimes(1);
+    expect(queryPostgres).toHaveBeenCalledWith("jobs.listStageEvents", [12]);
   });
 
   it("maps stored analysis JSON onto listed jobs", async () => {

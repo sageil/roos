@@ -96,6 +96,7 @@ import {
   appendUniqueById,
   defaultPrivacyRedactionForm,
   evidenceRelevanceLabel,
+  fetchApplicationStageEvents,
   filenameFromContentDisposition,
   fitLabel,
   formatFileSize,
@@ -1472,6 +1473,13 @@ export const App = () => {
     });
   };
 
+  const loadStageEvents = (jobId: number) =>
+    fetchApplicationStageEvents({
+      jobId,
+      token: tokenRef.current,
+      fetchImpl: authenticatedFetch
+    });
+
   const convertCandidateAssessmentToApplication = async (job: JobRecord) => {
     setError("");
     setApplicationSearchError("");
@@ -1917,6 +1925,7 @@ export const App = () => {
               onScheduleMeeting={openMeetingInvite}
               onSaveInterviewQuestions={(job, questions) => saveInterviewQuestions(job, questions)}
               onChangeStage={(job, stage) => changeApplicationStage(job, stage)}
+              loadStageEvents={loadStageEvents}
               canUseJob={user.role === "admin" ? undefined : hasNewerResumeForJob}
               useJobLabel={user.role === "admin" ? undefined : "Re-analyze with latest resume"}
             />
@@ -1965,6 +1974,7 @@ export const App = () => {
               onScheduleMeeting={openMeetingInvite}
               onSaveInterviewQuestions={(job, questions) => saveInterviewQuestions(job, questions)}
               onChangeStage={(job, stage) => changeApplicationStage(job, stage)}
+              loadStageEvents={loadStageEvents}
               isAdmin={user.role === "admin"}
               hasResume={hasProfileResume}
               postingApplicationActions={user.role === "admin" ? undefined : postingApplicationActions}
@@ -1990,6 +2000,7 @@ export const App = () => {
               onScheduleMeeting={openMeetingInvite}
               onSaveInterviewQuestions={(job, questions) => saveInterviewQuestions(job, questions)}
               onChangeStage={(job, stage) => changeApplicationStage(job, stage)}
+              loadStageEvents={loadStageEvents}
             />
           )}
 
@@ -2397,6 +2408,7 @@ export const App = () => {
                 onScheduleMeeting={openMeetingInvite}
                 onSaveInterviewQuestions={(job, questions) => saveInterviewQuestions(job, questions)}
                 onChangeStage={(job, stage) => changeApplicationStage(job, stage)}
+                loadStageEvents={loadStageEvents}
                 canUseJob={user.role === "admin" ? undefined : hasNewerResumeForJob}
                 useJobLabel={user.role === "admin" ? undefined : "Re-analyze with latest resume"}
               />

@@ -220,6 +220,7 @@ test("shows the application stage to admins and candidates", async ({ page, requ
   await applicationCard.getByRole("button", { name: "Save stage" }).click();
   await expect(applicationCard.getByText("Saved", { exact: true })).toBeVisible();
   await expect(applicationCard.locator(".application-summary")).toContainText("Shortlisted");
+  await expect(applicationCard.locator(".stage-timeline")).toContainText("Received → Shortlisted");
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Applications", exact: true })).toBeVisible();
@@ -237,6 +238,100 @@ test("shows the application stage to admins and candidates", async ({ page, requ
   await expandCard(candidateCard);
   const candidateStageBlock = candidateCard.locator(".application-detail-block").filter({ hasText: "Hiring stage" });
   await expect(candidateStageBlock.getByText("Shortlisted", { exact: true })).toBeVisible();
+  await expect(candidateCard.locator(".stage-timeline")).toContainText("Received → Shortlisted");
+  await expect(candidateCard.locator(".stage-timeline-meta").first()).not.toContainText("|");
   await expect(candidateCard.locator("select")).toHaveCount(0);
   await expect(candidateCard.getByRole("button", { name: "Save stage" })).toHaveCount(0);
+});
+
+test("serves an application's stage history newest first to its owner and admins only", async ({ request }) => {
+  test.skip(!process.env.DATABASE_URL, "DATABASE_URL is required to seed applications.");
+
+  const candidatePassword = "SecurePass123";
+  const registerCandidate = async (prefix: string) => {
+    const response = await request.post("/api/register", {
+      data: {
+        name: `${prefix} Candidate`,
+        email: uniqueEmail(prefix),
+        password: candidatePassword,
+        passwordConfirmation: candidatePassword
+      }
+    });
+    expect(response.status()).toBe(201);
+    return response.json();
+  };
+
+  const ownerSession = await registerCandidate("e2e-history-owner");
+  const otherSession = await registerCandidate("e2e-history-other");
+  const adminLogin = await request.post("/api/login", {
+    data: { email: adminEmail, password: adminPassword }
+  });
+  expect(adminLogin.status()).toBe(200);
+  const adminSession = await adminLogin.json();
+  const adminHeaders = { Authorization: `Bearer ${adminSession.token}` };
+
+  const jobTitle = `Stage History Application ${Date.now()}`;
+  const ownerJobId = await seedJob({ userId: ownerSession.user.id, jobTitle, analysisKind: "application" });
+  const otherJobId = await seedJob({
+    userId: otherSession.user.id,
+    jobTitle: `${jobTitle} Other`,
+    analysisKind: "application"
+  });
+  const assessmentId = await seedJob({
+    userId: ownerSession.user.id,
+    jobTitle: `${jobTitle} Assessment`,
+    analysisKind: "candidate_assessment"
+  });
+
+  await queryDatabase(
+    `INSERT INTO application_stage_events (job_id, from_stage, to_stage, changed_by_user_id, created_at) VALUES
+      ($1, 'received', 'shortlisted', $3, '2026-01-02T10:00:00Z'),
+      ($1, 'shortlisted', 'interviewed', $3, '2026-01-03T10:00:00Z'),
+      ($2, 'received', 'rejected', $3, '2026-01-04T10:00:00Z')`,
+    [ownerJobId, otherJobId, adminSession.user.id]
+  );
+
+  const historyUrl = (jobId: number) => `/api/jobs/${jobId}/stage-events`;
+  const expectedEvents = [
+    {
+      id: expect.any(Number),
+      jobId: ownerJobId,
+      fromStage: "shortlisted",
+      toStage: "interviewed",
+      changedByName: adminSession.user.name,
+      createdAt: expect.any(String)
+    },
+    {
+      id: expect.any(Number),
+      jobId: ownerJobId,
+      fromStage: "received",
+      toStage: "shortlisted",
+      changedByName: adminSession.user.name,
+      createdAt: expect.any(String)
+    }
+  ];
+
+  const asAdmin = await request.get(historyUrl(ownerJobId), { headers: adminHeaders });
+  expect(asAdmin.status()).toBe(200);
+  expect((await asAdmin.json()).events).toEqual(expectedEvents);
+
+  const asOwner = await request.get(historyUrl(ownerJobId), {
+    headers: { Authorization: `Bearer ${ownerSession.token}` }
+  });
+  expect(asOwner.status()).toBe(200);
+  expect((await asOwner.json()).events).toEqual(expectedEvents);
+
+  const anonymous = await request.get(historyUrl(ownerJobId));
+  expect(anonymous.status()).toBe(401);
+
+  const asOther = await request.get(historyUrl(ownerJobId), {
+    headers: { Authorization: `Bearer ${otherSession.token}` }
+  });
+  expect(asOther.status()).toBe(404);
+
+  const missing = await request.get(historyUrl(999_999_999), { headers: adminHeaders });
+  expect(missing.status()).toBe(404);
+
+  const assessment = await request.get(historyUrl(assessmentId), { headers: adminHeaders });
+  expect(assessment.status()).toBe(400);
 });
