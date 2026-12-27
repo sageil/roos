@@ -1,4 +1,4 @@
 ARG BASE
 FROM ${BASE}
 
-RUN npm install -g pnpm@11.6.0
+RUN command -v pnpm >/dev/null || npm install -g pnpm@11.6.0
