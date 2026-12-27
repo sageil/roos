@@ -193,6 +193,28 @@ export const applicationStageLabel = (stage: ApplicationStage) => applicationSta
 // claim(application_stage_tone): returns neutral for received, warning for shortlisted and interviewed, success for offered, and danger for rejected
 export const applicationStageTone = (stage: ApplicationStage) => applicationStageTones[stage];
 
+const headerEntries = (headers: HeadersInit | undefined): Array<[string, string]> => {
+  if (!headers) {
+    return [];
+  }
+  if (headers instanceof Headers) {
+    return Array.from(headers.entries());
+  }
+  if (Array.isArray(headers)) {
+    return headers;
+  }
+  return Object.entries(headers);
+};
+
+// claim(session_expires_only_for_current_token): a 401 expires the session only when the request carried the current non-empty bearer token; any other status, missing header or token from an earlier session leaves the session open
+export const shouldExpireSession = (status: number, headers: HeadersInit | undefined, currentToken: string) => {
+  if (status !== 401 || !currentToken) {
+    return false;
+  }
+  const authorization = headerEntries(headers).find(([name]) => name.toLowerCase() === "authorization")?.[1];
+  return authorization === `Bearer ${currentToken}`;
+};
+
 // claim(application_stage_change_request): for any job id from 1 to 1000000, stage and token, sends one PATCH to /api/admin/jobs/<id>/stage with the bearer token and JSON {stage}; when ok, passes the returned job to onUpdated and resolves to it; otherwise rejects with the API error or a default message and passes nothing
 export const requestApplicationStageChange = async ({
   jobId,

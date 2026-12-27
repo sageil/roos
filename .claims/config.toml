@@ -1,3 +1,10 @@
+[check.session_expires_only_for_current_token]
+method = "test"
+runner = "vitest"
+launch = ["pnpm", "exec", "vitest", "run"]
+args = ["tests/unit/sessionExpiry.test.ts"]
+tests = ["session expiry ends the session only for a 401 on the current non-empty bearer token", "session expiry reads the bearer token from a Headers instance and keeps the header name case-insensitive"]
+
 [check.job_row_maps_application_stage]
 method = "test"
 runner = "vitest"

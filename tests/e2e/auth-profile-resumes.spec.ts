@@ -242,7 +242,7 @@ test.describe.serial("Roos account and profile flows", () => {
     await expect(page.getByRole("heading", { name: "Find roles" })).toBeVisible();
     await expect(page.locator(".posting-card").first()).toBeVisible();
 
-    await page.getByRole("button", { name: "Upload resume to apply" }).first().click();
+    await page.getByRole("button", { name: "Upload resume first" }).first().click();
 
     await expect(page).toHaveURL(/\/profile$/);
     await expect(page.getByRole("heading", { name: "Resume Versions" })).toBeVisible();

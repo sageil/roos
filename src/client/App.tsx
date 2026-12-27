@@ -104,6 +104,7 @@ import {
   privacyPreviewToForm,
   redactionTotalLabel,
   requestApplicationStageChange,
+  shouldExpireSession,
   serializePrivacyRedactions,
   storedTheme,
   today,
@@ -199,6 +200,7 @@ export const App = () => {
   const [meetingInviteStatus, setMeetingInviteStatus] = useState<Status>("idle");
   const [meetingInviteError, setMeetingInviteError] = useState("");
   const resumeUploadFormRef = useRef<HTMLFormElement | null>(null);
+  const tokenRef = useRef(token);
 
   const authHeaders = (activeToken = token) => ({
     Authorization: `Bearer ${activeToken}`
@@ -273,6 +275,7 @@ export const App = () => {
 
   const persistSession = (nextUser: UserRecord, nextToken: string) => {
     localStorage.setItem(authStorageKey, nextToken);
+    tokenRef.current = nextToken;
     setToken(nextToken);
     setUser(nextUser);
     setProfileName(nextUser.name);
@@ -286,6 +289,7 @@ export const App = () => {
 
   const clearSession = () => {
     localStorage.removeItem(authStorageKey);
+    tokenRef.current = "";
     setToken("");
     setUser(null);
     setJobs([]);
@@ -354,7 +358,7 @@ export const App = () => {
 
   const authenticatedFetch: typeof fetch = async (input, init) => {
     const response = await fetch(input, init);
-    if (response.status === 401) {
+    if (shouldExpireSession(response.status, init?.headers, tokenRef.current)) {
       expireSession();
     }
     return response;
